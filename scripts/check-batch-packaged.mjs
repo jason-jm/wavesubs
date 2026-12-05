@@ -65,7 +65,7 @@ export async function checkBatchSubtitles({ cdp, call, evaluate, exe, scratch, s
   const wait = async (expression, ms = 30000) => {
     const end = Date.now() + ms
     while (Date.now() < end) {
-      try { if (await evaluate(expression)) return } catch (e) { if (!/context|navigat/i.test(e.message)) throw e }
+      try { if (await evaluate('Boolean(' + expression + ')')) return } catch (e) { if (!/context|navigat/i.test(e.message)) throw e }
       await sleep(150)
     }
     throw new Error('Timed out: ' + expression + '\n' + await evaluate('document.body.innerText'))
@@ -144,9 +144,21 @@ export async function checkBatchSubtitles({ cdp, call, evaluate, exe, scratch, s
     assert.deepEqual((await call('probeMedia', silent, true)).sidecars.map(f => f.path), [sidecar])
     const chosen = await call('runJob', plain, { ...api, source: { kind: 'sidecar', path: manuallySelected } })
     await assertOutput(chosen.outputPath, ['Please take a seat.', '请坐。'])
-    const forced = await call('runJob', embedded, { ...api, source: { kind: 'embedded', subtitleIndex: 0 }, format: 'ass' })
-    assert.match(await readFile(forced.outputPath, 'utf8'), /0:00:00\.35,0:00:02\.65.*车站/)
-    await copyFile(forced.outputPath, join(evidence, '选中内嵌轨.ass'))
+    const review = join(media, '另选字幕轨.mkv')
+    await copyFile(embedded, review)
+    await drop([review])
+    await select('.batch-page select', 'auto')
+    await wait("Array.from(document.querySelectorAll('.queue-waiting')).some(e => e.innerText.includes('等待语音识别模型'))")
+    await evaluate("Array.from(document.querySelectorAll('.queue-waiting')).find(e=>e.innerText.includes('另选字幕轨')).querySelector('.model-side button').click()")
+    await wait("document.querySelector('.row-editing option[value=\"sub:0\"]')")
+    await select('.row-editing select', 'sub:0')
+    await evaluate("Array.from(document.querySelectorAll('.batch-page button')).find(b=>b.textContent.trim()==='ASS').click()")
+    await screenshot('02b-per-file-track')
+    await start()
+    await wait("document.querySelectorAll('.queue-done').length === 4 && document.querySelectorAll('.queue-waiting').length === 1")
+    const forced = join(media, '另选字幕轨.zh.wavesubs.ass')
+    assert.match(await readFile(forced, 'utf8'), /0:00:00\.35,0:00:02\.65.*车站/)
+    await copyFile(forced, join(evidence, '选中内嵌轨.ass'))
     await writeFile(sidecar, subtitles.get(sidecar))
     assert.ok(!(await evaluate('window.qaStages')).includes('transcribe'))
 
@@ -154,7 +166,7 @@ export async function checkBatchSubtitles({ cdp, call, evaluate, exe, scratch, s
     await mkdir(original, { recursive: true })
     await copyFile(llm, join(original, '批量翻译.gguf'), constants.COPYFILE_FICLONE)
     await call('verifyModel', 'llm', 'root/批量翻译.gguf')
-    await call('updateSettings', { translation: { engine: 'local', targetLanguage: 'zh' } })
+    await call('updateSettings', { translation: { engine: 'local', targetLanguage: 'zh' }, export: { format: 'srt', content: 'bilingual' } })
     await setBatch()
     await drop([sidecar])
     await wait("document.querySelectorAll('.queue-row').length === 1")
@@ -171,7 +183,7 @@ export async function checkBatchSubtitles({ cdp, call, evaluate, exe, scratch, s
     assert.equal(latest.cues[0].endMs, 2650)
     await screenshot('03-local-batch')
     await evaluate("document.querySelector('.queue-done .model-side button[title]').click()")
-    await wait("!document.querySelector('.batch-page') && document.body.innerText.includes('The sea is blue.') || Array.from(document.querySelectorAll('textarea')).some(e=>e.value.includes('The sea is blue.'))")
+    await wait("Array.from(document.querySelectorAll('.editor-text')).some(e=>e.value === 'The sea is blue.')")
     await screenshot('04-local-editor')
     for (const [p, data] of subtitles) assert.equal(await readFile(p, 'utf8'), data)
     const localOutput = await call('exportRecord', silent, { format: 'srt', content: 'bilingual' })
