@@ -3,7 +3,7 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { nativePaths } from '../asr/pathArgs'
 import { createServer } from 'node:net'
 import { findTool } from '../tools'
-import { OpenAICompatibleProvider } from './openaiCompatible'
+import { localSubtitleTokens, OpenAICompatibleProvider } from './openaiCompatible'
 import type { BatchItem, TranslateContext, TranslationProvider } from './types'
 import { looksUntranslated } from './prompt'
 import { languageName, normalizeLanguageCode, TranslationParseError } from './types'
@@ -162,7 +162,7 @@ export class LocalLlamaProvider implements TranslationProvider {
     catch { /* Use the configured language name for a custom tag. */ }
     const prompt = 'You are a translator.' + (terms ? '\nUse these terms:\n' + terms : '')
     const request = 'Translate the following subtitle to ' + target + '. Return only the translation:\n' + item.text
-    const raw = await inner.chat(prompt, request, { signal: ctx.signal, maxTokens: 1500 })
+    const raw = await inner.chat(prompt, request, { signal: ctx.signal, maxTokens: localSubtitleTokens(items) })
     const line = raw.replace(/^[\s\S]*?<\/think(?:ing)?>/i, '').trim().replace(/^(?:译文|Translation)\s*[:：]\s*/i, '').trim()
     if (!line || /^[\[{`]/.test(line) || line === item.text) return new Map()
     return new Map([[item.index, line]])

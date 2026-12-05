@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { createServer } from 'node:http'
 import { setTimeout as sleep } from 'node:timers/promises'
-import { OpenAICompatibleProvider } from '../src/main/core/translate/openaiCompatible'
+import { localSubtitleTokens, OpenAICompatibleProvider } from '../src/main/core/translate/openaiCompatible'
 import { postJsonWithRetry } from '../src/main/core/translate/http'
 import { translateCues } from '../src/main/core/translate/translateCues'
 import { cloudParallelism, TranslationConfigError, type TranslationProvider } from '../src/main/core/translate/types'
@@ -10,6 +10,7 @@ import type { Cue } from '../src/main/core/subtitle/types'
 
 const server = createServer()
 let requests = 0, unsupported = 0, busy = 0, peak = 0
+let localLimit = 0
 server.on('request', async (req, res) => {
   let raw = ''
   for await (const chunk of req) raw += chunk
@@ -19,6 +20,13 @@ server.on('request', async (req, res) => {
     res.end(JSON.stringify(value))
   }
   if (req.url === '/rate') { requests++; send(429, {error:{code:'rate_limit'}}, {'retry-after':'0'}); return }
+  if (req.url === '/local/chat/completions') {
+    localLimit = body.max_tokens
+    assert.equal(body.temperature, 0)
+    const truncated = body.messages[1].content === 'truncated'
+    send(200, { choices: [{ finish_reason: truncated ? 'length' : 'stop', message: { content: '[{"i":1,"t":"你好"}]' } }] })
+    return
+  }
   if (req.url === '/quota' || req.url === '/wait') {
     requests++; send(429, {error:{code:req.url === '/quota' ? 'insufficient_quota' : 'busy'}}, {'retry-after':'10'}); return
   }
@@ -49,6 +57,15 @@ try {
   assert.equal(await provider.chat('Classify', 'Again'), 'YES')
   assert.equal(unsupported, 1)
   console.log('✓ Strict default-only sampling on subtitles and OCR, cached token-limit fallback')
+  const local = new OpenAICompatibleProvider({protocol:'openai',apiKey:'fixture',baseUrl:baseUrl+'/local',model:'local',...ctx}, true)
+  const short = [{ index: 1, text: 'The sea is blue.' }]
+  assert.equal((await local.translateBatch(short, ctx)).get(1), '你好')
+  assert.equal(localLimit, localSubtitleTokens(short))
+  assert.ok(localLimit > 100 && localLimit < 200)
+  assert.ok(localSubtitleTokens([{ index: 1, text: '长字幕'.repeat(45) }]) > localLimit)
+  assert.equal(localSubtitleTokens([{ index: 1, text: '长字幕'.repeat(5000) }]), 4096)
+  await assert.rejects(local.chat('Translate', 'truncated', { maxTokens: localLimit }), /length limit/)
+  console.log('✓ Local subtitle generation is bounded to the source length and rejects incomplete plain text')
 
   const benchmark = async (parallel: number): Promise<number> => {
     const work = cues(1200), progress: number[] = []

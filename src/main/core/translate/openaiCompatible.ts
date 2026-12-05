@@ -1,10 +1,15 @@
 import type { BatchItem, TranslateConfig, TranslateContext, TranslationProvider } from './types'
 import { postJsonWithRetry, TranslationHttpError } from './http'
-import { cloudParallelism } from './types'
+import { cloudParallelism, TranslationParseError } from './types'
 import { buildSystemPrompt, buildUserContent, parseBatchResponse } from './prompt'
 
 /** Azure 的 URL 里必须带 api-version，用户没写就用这个 */
 const AZURE_DEFAULT_API_VERSION = '2024-10-21'
+
+/** Allow expansion into another language and JSON overhead, without generating an entire context for a short cue. */
+export function localSubtitleTokens(items: BatchItem[]): number {
+  return Math.min(4096, items.reduce((total, item) => total + Buffer.byteLength(item.text, 'utf8') * 2 + 32, 96))
+}
 
 /**
  * 各家「关闭深度思考」的参数不一样。字幕翻译不需要长思考，
@@ -57,7 +62,7 @@ export class OpenAICompatibleProvider implements TranslationProvider {
     const body = JSON.stringify({
       // Azure 的模型由 URL 里的部署名决定，body 里的 model 会被忽略
       model: this.config.model,
-      ...(this.bundledLlama ? { temperature: 0.3 } : {}),
+      ...(this.bundledLlama ? { temperature: 0, seed: 1, max_tokens: localSubtitleTokens(items) } : {}),
       messages: [
         { role: 'system', content: buildSystemPrompt(ctx) },
         { role: 'user', content: buildUserContent(items, ctx) }
@@ -99,7 +104,10 @@ export class OpenAICompatibleProvider implements TranslationProvider {
       : { authorization: `Bearer ${this.config.apiKey}` }
     const request = async (field: typeof this.tokenLimit): Promise<string> => {
       const data = (await postJsonWithRetry(url, headers, JSON.stringify({ ...body, [field]: opts?.maxTokens ?? 4000 }), opts?.signal)) as {
-        choices?: Array<{ message?: { content?: string } }>
+        choices?: Array<{ finish_reason?: string; message?: { content?: string } }>
+      }
+      if (this.bundledLlama && data.choices?.[0]?.finish_reason === 'length') {
+        throw new TranslationParseError('The local model reached the output length limit.')
       }
       return data.choices?.[0]?.message?.content ?? ''
     }
