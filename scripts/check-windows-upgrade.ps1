@@ -17,7 +17,12 @@ $env:WAVESUBS_QA_PROFILE = Join-Path $env:LOCALAPPDATA 'WaveSubs QA 中文用户
 $env:WAVESUBS_QA_LIBRARY = Join-Path $qa '外置 模型盘'
 $installDir = Join-Path $qa 'Installed'
 function Install-TestPackage($installer) {
-  $p = Start-Process -FilePath $installer -ArgumentList '/S',"/D=$installDir" -Wait -PassThru
+  Write-Host "Installing $installer"
+  $p = Start-Process -FilePath $installer -ArgumentList '/S',"/D=$installDir" -PassThru
+  if (-not $p.WaitForExit(180000)) {
+    Stop-Process -Id $p.Id -Force
+    throw "NSIS timed out installing $installer"
+  }
   if ($p.ExitCode -ne 0) { throw "NSIS failed: $($p.ExitCode)" }
 }
 function Test-Stage($stage, $exe) {
@@ -46,7 +51,7 @@ Test-Stage 'upgrade' $app
 Test-Stage 'custom' $app
 Install-TestPackage $current
 $env:WAVESUBS_QA_EXPECTED_VERSION = '1.0.11'
-Test-Stage 'restart' $app
+Test-Stage 'retained' $app
 Remove-Item Env:WAVESUBS_QA_EXPECTED_VERSION
 
 $version = (Get-Content package.json | ConvertFrom-Json).version

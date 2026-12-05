@@ -9,7 +9,7 @@ import { basename, join, relative, resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 const [stage, exe, scratchArg] = process.argv.slice(2)
-assert.ok(['legacy','upgrade','custom','restart','offline','reconnected','linked','replaced','batch'].includes(stage))
+assert.ok(['legacy','upgrade','custom','retained','restart','offline','reconnected','linked','replaced','batch'].includes(stage))
 const scratch = await realpath(scratchArg)
 const profile = process.env.WAVESUBS_QA_PROFILE ?? join(scratch, '用户 资料')
 const original = join(profile, 'models')
@@ -151,7 +151,12 @@ try {
   await checkPackage()
 } finally {
   clearTimeout(limit)
+  if (process.platform === 'win32' && ws?.readyState === WebSocket.OPEN && child.exitCode === null) {
+    // Closing the last window lets Electron stop llama-server before NSIS replaces its binaries.
+    await Promise.race([cdp('Page.close').catch(() => {}), exited, sleep(1500)])
+    await Promise.race([exited, sleep(3000)])
+  }
   ws?.close()
-  if (child.exitCode === null) child.kill()
+  if (child.exitCode === null && child.signalCode === null) child.kill()
   await exited
 }
