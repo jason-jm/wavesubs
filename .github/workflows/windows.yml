@@ -33,7 +33,7 @@ jobs:
         run: npm ci
 
       - name: Self-checks
-        run: npm run check-i18n && npm run check-download && npm run check-cloud && npm run check-winpaths && npm run check-model-library && npm run typecheck
+        run: npm run check-i18n && npm run check-batch && npm run check-download && npm run check-cloud && npm run check-winpaths && npm run check-model-library && npm run typecheck
 
       - name: Bundle Windows dependencies (pinned upstream builds)
         run: npx tsx scripts/bundle-deps-win.ts --fetch
@@ -57,6 +57,16 @@ jobs:
           path: |
             ${{ runner.temp }}/wavesubs-qa/screenshots/*.png
             ${{ runner.temp }}/wavesubs-qa/packaged-output.srt
+
+      - name: Upload batch subtitle acceptance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: batch-subtitle-evidence
+          if-no-files-found: ignore
+          path: |
+            ${{ runner.temp }}/wavesubs-qa/batch-subtitles/screenshots
+            ${{ runner.temp }}/wavesubs-qa/batch-subtitles/evidence
 
       - name: Checksums
         shell: bash

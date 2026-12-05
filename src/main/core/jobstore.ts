@@ -46,6 +46,7 @@ export interface JobRecord {
   /** size|mtimeMs，加载时校验，防止同名换内容 */
   identity: string
   sourceKey: string
+  batchOutput?: boolean
   timingRev: number
   language: string
   durationSec: number

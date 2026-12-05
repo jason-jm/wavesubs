@@ -326,8 +326,8 @@ async function tryConvert(
  * 因此 SubRip / ASS / SSA / WebVTT / SAMI / MicroDVD / SubViewer / MPL2 /
  * VPlayer / JACOsub / RealText / STL / PJS / LRC 等格式都能读。
  */
-export async function loadSubtitleFile(ffmpeg: string, path: string): Promise<LoadedSubtitle> {
-  const { text, encoding } = decodeSubtitleBuffer(await readFile(path))
+export async function loadSubtitleFile(ffmpeg: string, path: string, bytes?: Buffer): Promise<LoadedSubtitle> {
+  const { text, encoding } = decodeSubtitleBuffer(bytes ?? await readFile(path))
   const ext = extname(path).slice(1).toLowerCase()
 
   if (ext === 'ttml' || ext === 'dfxp' || ext === 'xml') {

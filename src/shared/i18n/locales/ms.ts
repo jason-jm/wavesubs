@@ -157,6 +157,13 @@ export const ms: Dict = {
 
   'nav.batch': 'Pukal',
   'nav.batch.caption': 'Tukar banyak fail sekali gus — satu tetapan untuk semuanya',
+  'batch.mode.auto': "Automatik (utamakan sari kata)",
+  'batch.mode.subtitles': "Gunakan sari kata sedia ada sahaja",
+  'batch.sourceHelp': "Sari kata dengan nama yang sama dalam folder video dikesan secara automatik. Anda juga boleh memilih fail bagi setiap video.",
+  'batch.chooseSidecar': "Pilih fail sari kata…",
+  'batch.sidecar': "Sari kata luaran",
+  'batch.noSubtitles': "Menunggu sari kata. Anda boleh memilih fail.",
+  'batch.needsAsr': "Menunggu model pengecaman pertuturan",
   'batch.settings': 'Tetapan penukaran',
   'batch.addFiles': 'Tambah fail…',
   'batch.settingsHint': 'Tetapan ini digunakan untuk setiap fail dalam baris gilir',

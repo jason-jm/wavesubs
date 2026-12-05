@@ -156,6 +156,13 @@ export const de: Dict = {
 
   'nav.batch': 'Stapel',
   'nav.batch.caption': 'Viele Dateien auf einmal umwandeln – eine Einstellung für alle',
+  'batch.mode.auto': "Automatisch (Untertitel bevorzugen)",
+  'batch.mode.subtitles': "Nur vorhandene Untertitel verwenden",
+  'batch.sourceHelp': "Gleichnamige Untertitel im selben Ordner werden automatisch erkannt. Für jedes Video lässt sich auch eine Untertiteldatei auswählen.",
+  'batch.chooseSidecar': "Untertiteldatei auswählen…",
+  'batch.sidecar': "Externe Untertitel",
+  'batch.noSubtitles': "Untertitel fehlen. Sie können eine Datei auswählen.",
+  'batch.needsAsr': "Wartet auf ein Spracherkennungsmodell",
   'batch.settings': 'Umwandlungs\xadeinstellungen',
   'batch.addFiles': 'Dateien hinzufügen…',
   'batch.settingsHint': 'Diese Einstellungen gelten für jede Datei in der Warteschlange',

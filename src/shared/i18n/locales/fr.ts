@@ -159,6 +159,13 @@ export const fr: Dict = {
 
   'nav.batch': 'Lot',
   'nav.batch.caption': 'Convertissez plusieurs fichiers d’un coup, avec les mêmes réglages pour tous',
+  'batch.mode.auto': "Automatique (priorité aux sous-titres)",
+  'batch.mode.subtitles': "Utiliser uniquement les sous-titres existants",
+  'batch.sourceHelp': "Les sous-titres de même nom sont détectés dans le dossier de la vidéo. Vous pouvez aussi choisir un fichier pour chaque vidéo.",
+  'batch.chooseSidecar': "Choisir un fichier de sous-titres…",
+  'batch.sidecar': "Sous-titres externes",
+  'batch.noSubtitles': "En attente de sous-titres. Vous pouvez choisir un fichier.",
+  'batch.needsAsr': "En attente d’un modèle de reconnaissance vocale",
   'batch.settings': 'Réglages de conversion',
   'batch.addFiles': 'Ajouter des fichiers…',
   'batch.settingsHint': 'Ces réglages s’appliquent à chaque fichier de la file',

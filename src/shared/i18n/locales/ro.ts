@@ -157,6 +157,13 @@ export const ro: Dict = {
 
   'nav.batch': 'Lot',
   'nav.batch.caption': 'Convertește mai multe fișiere odată — aceleași reglaje pentru toate',
+  'batch.mode.auto': "Automat (preferă subtitrările)",
+  'batch.mode.subtitles': "Folosește doar subtitrările existente",
+  'batch.sourceHelp': "Subtitrările cu același nume din dosarul videoclipului sunt detectate automat. Poți alege și un fișier pentru fiecare videoclip.",
+  'batch.chooseSidecar': "Alege un fișier de subtitrări…",
+  'batch.sidecar': "Subtitrări externe",
+  'batch.noSubtitles': "Se așteaptă subtitrări. Poți alege un fișier.",
+  'batch.needsAsr': "Se așteaptă un model de recunoaștere vocală",
   'batch.settings': 'Reglaje de conversie',
   'batch.addFiles': 'Adaugă fișiere…',
   'batch.settingsHint': 'Aceste reglaje se aplică fiecărui fișier din coadă',

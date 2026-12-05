@@ -156,6 +156,13 @@ export const nl: Dict = {
 
   'nav.batch': 'Batch',
   'nav.batch.caption': 'Zet meerdere bestanden in één keer om — dezelfde instellingen voor alles',
+  'batch.mode.auto': "Automatisch (voorkeur voor ondertitels)",
+  'batch.mode.subtitles': "Alleen bestaande ondertitels gebruiken",
+  'batch.sourceHelp': "Gelijknamige ondertitels in de videomap worden automatisch gevonden. Je kunt ook per video een bestand kiezen.",
+  'batch.chooseSidecar': "Ondertitelbestand kiezen…",
+  'batch.sidecar': "Externe ondertitels",
+  'batch.noSubtitles': "Wacht op ondertitels. Je kunt een bestand kiezen.",
+  'batch.needsAsr': "Wacht op een spraakherkenningsmodel",
   'batch.settings': 'Omzetinstellingen',
   'batch.addFiles': 'Bestanden toevoegen…',
   'batch.settingsHint': 'Deze instellingen gelden voor elk bestand in de wachtrij',

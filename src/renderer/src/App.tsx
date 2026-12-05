@@ -4,6 +4,7 @@ import type {
   UpdateStatus,
   BatchEntry,
   BatchOverride,
+  BatchSourceMode,
   JobProgress,
   JobRequest,
   JobSummary,
@@ -20,7 +21,8 @@ import { applyTheme } from './theme'
 import { DEFAULT_THEME } from '../../shared/palettes'
 import { Icon, type IconName } from './components/Icon'
 import { fileNameOf } from './lib/paths'
-import { runBatchQueue } from './lib/runBatchQueue'
+import { runBatchQueue, type BatchResources } from './lib/runBatchQueue'
+import { pairBatchInputs } from './lib/batchSources'
 import { BatchView } from './views/BatchView'
 import { EditorView } from './views/EditorView'
 import { HomeView } from './views/HomeView'
@@ -115,6 +117,8 @@ export default function App(): React.JSX.Element {
   const [lastInput, setLastInput] = useState<string | null>(null)
   const [batch, setBatch] = useState<BatchEntry[]>([])
   const [batchRunning, setBatchRunning] = useState(false)
+  const [batchSourceMode, setBatchSourceMode] = useState<BatchSourceMode>('auto')
+  const batchActive = useRef(false)
   const [batchStopping, setBatchStopping] = useState(false)
   /**
    * 队列的单一真相。异步循环里直接读 React state 会拿到渲染那一刻的旧值，
@@ -217,7 +221,7 @@ export default function App(): React.JSX.Element {
           // 探测期间用户可能已经把它移除了
           if (!batchRef.current.some((e) => e.id === id)) continue
           try {
-            const info = await window.waveSubs.probeMedia(path)
+            const info = await window.waveSubs.probeMedia(path, true)
             patchBatch((prev) =>
               prev.map((e) => (e.id === id ? { ...e, info, probing: false } : e))
             )
@@ -238,7 +242,7 @@ export default function App(): React.JSX.Element {
   const addToBatch = useCallback(
     (paths: string[]): number => {
       // 既要和队列里已有的比，也要处理本次传入自带的重复
-      const known = new Set(batchRef.current.map((e) => e.path))
+      const known = new Set(batchRef.current.flatMap(e => [e.path, ...(e.attachedSubtitles ?? []).map(s => s.path)]))
       const fresh: string[] = []
       for (const path of paths) {
         if (known.has(path)) continue
@@ -252,8 +256,9 @@ export default function App(): React.JSX.Element {
         status: 'waiting' as const,
         probing: true
       }))
-      patchBatch((prev) => [...prev, ...added])
-      probeEntries(added.map((e) => ({ id: e.id, path: e.path })))
+      patchBatch(prev => pairBatchInputs([...prev, ...added]))
+      const queued = new Set(batchRef.current.map(current => current.id))
+      probeEntries(added.filter(e => queued.has(e.id)))
       return paths.length - fresh.length
     },
     [patchBatch, probeEntries]
@@ -296,14 +301,15 @@ export default function App(): React.JSX.Element {
   }, [])
 
   const startBatch = useCallback(
-    async (request: JobRequest) => {
-      if (batchRef.current.some((e) => e.status === 'running')) return
+    async (request: JobRequest, mode: BatchSourceMode, resources: BatchResources) => {
+      if (batchActive.current) return
+      batchActive.current = true
       stopRef.current = false
       setBatchStopping(false)
       setBatchRunning(true)
       try {
         await runBatchQueue(request, {
-          probe: (path) => window.waveSubs.probeMedia(path),
+          probe: (path) => window.waveSubs.probeMedia(path, true),
           run: (path, req) => {
             cancelRef.current = false
             return window.waveSubs.runJob(path, req)
@@ -314,8 +320,9 @@ export default function App(): React.JSX.Element {
           isCancelled: () => cancelRef.current,
           toMessage: (err) =>
             err instanceof Error ? stripIpcErrorPrefix(err.message) : String(err)
-        })
+        }, mode, resources)
       } finally {
+        batchActive.current = false
         setBatchRunning(false)
         setBatchStopping(false)
         stopRef.current = false
@@ -522,6 +529,8 @@ export default function App(): React.JSX.Element {
           )}
           {view === 'batch' && (
             <BatchView
+              sourceMode={batchSourceMode}
+              onSourceMode={setBatchSourceMode}
               settings={settings}
               overview={overview}
               entries={batch}

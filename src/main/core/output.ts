@@ -1,5 +1,5 @@
-import { mkdir, writeFile } from 'node:fs/promises'
-import { basename, join } from 'node:path'
+import { mkdir, open, rm, writeFile } from 'node:fs/promises'
+import { basename, extname, join } from 'node:path'
 
 /** 写失败时该换地方而不是报错的错误码：沙盒拒绝、只读卷、NAS 只读共享 */
 const DENIED = new Set(['EACCES', 'EPERM', 'EROFS'])
@@ -15,17 +15,40 @@ const DENIED = new Set(['EACCES', 'EPERM', 'EROFS'])
 export async function writeOutput(
   path: string,
   data: string,
-  fallbackDir?: string
+  fallbackDir?: string,
+  preserveExisting = false
 ): Promise<string> {
+  async function write(destination: string): Promise<string> {
+    if (!preserveExisting) {
+      await writeFile(destination, data, 'utf8')
+      return destination
+    }
+    const ext = extname(destination)
+    for (let i = 1; ; i++) {
+      const candidate = i === 1 ? destination : `${destination.slice(0, -ext.length)}.${i}${ext}`
+      const file = await open(candidate, 'wx').catch(error => {
+        if (error.code === 'EEXIST') return null
+        throw error
+      })
+      if (!file) continue
+      try {
+        await file.writeFile(data, 'utf8')
+      } catch (error) {
+        await file.close()
+        await rm(candidate, { force: true })
+        throw error
+      }
+      await file.close()
+      return candidate
+    }
+  }
   try {
-    await writeFile(path, data, 'utf8')
-    return path
+    return await write(path)
   } catch (err) {
     const code = (err as NodeJS.ErrnoException).code
     if (!fallbackDir || !code || !DENIED.has(code)) throw err
     await mkdir(fallbackDir, { recursive: true })
     const alt = join(fallbackDir, basename(path))
-    await writeFile(alt, data, 'utf8')
-    return alt
+    return write(alt)
   }
 }

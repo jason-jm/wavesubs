@@ -157,6 +157,13 @@ export const pl: Dict = {
 
   'nav.batch': 'Wsad',
   'nav.batch.caption': 'Przekształć wiele plików naraz — jedne ustawienia dla wszystkich',
+  'batch.mode.auto': "Automatycznie (najpierw napisy)",
+  'batch.mode.subtitles': "Używaj tylko istniejących napisów",
+  'batch.sourceHelp': "Napisy o tej samej nazwie w folderze filmu są wykrywane automatycznie. Możesz też wybrać plik dla każdego filmu.",
+  'batch.chooseSidecar': "Wybierz plik napisów…",
+  'batch.sidecar': "Napisy zewnętrzne",
+  'batch.noSubtitles': "Oczekiwanie na napisy. Możesz wybrać plik.",
+  'batch.needsAsr': "Oczekiwanie na model rozpoznawania mowy",
   'batch.settings': 'Ustawienia konwersji',
   'batch.addFiles': 'Dodaj pliki…',
   'batch.settingsHint': 'Te ustawienia obowiązują dla każdego pliku w kolejce',

@@ -155,6 +155,13 @@ export const he: Dict = {
 
   'nav.batch': 'אצווה',
   'nav.batch.caption': 'המירו הרבה קבצים בבת אחת — אותן הגדרות לכולם',
+  'batch.mode.auto': "אוטומטי (העדפת כתוביות)",
+  'batch.mode.subtitles': "שימוש בכתוביות קיימות בלבד",
+  'batch.sourceHelp': "כתוביות בעלות שם תואם מזוהות אוטומטית בתיקיית הסרטון. אפשר גם לבחור קובץ לכל סרטון בנפרד.",
+  'batch.chooseSidecar': "בחירת קובץ כתוביות…",
+  'batch.sidecar': "כתוביות חיצוניות",
+  'batch.noSubtitles': "בהמתנה לכתוביות. אפשר לבחור קובץ.",
+  'batch.needsAsr': "בהמתנה למודל זיהוי דיבור",
   'batch.settings': 'הגדרות המרה',
   'batch.addFiles': 'הוספת קבצים…',
   'batch.settingsHint': 'ההגדרות האלה חלות על כל קובץ בתור',

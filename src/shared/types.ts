@@ -18,7 +18,15 @@ export interface JobProgress {
 export type SubtitleSource =
   | { kind: 'asr' }
   | { kind: 'embedded'; subtitleIndex: number }
+  | { kind: 'sidecar'; path: string }
   | { kind: 'file' }
+
+export type BatchSourceMode = 'auto' | 'subtitles' | 'asr'
+export interface SidecarSubtitle {
+  path: string
+  language?: string
+  forced?: boolean
+}
 
 export interface JobRequest {
   /** 源语言 ISO 码，缺省自动检测 */
@@ -41,6 +49,8 @@ export interface JobRequest {
   signs?: boolean
   /** 忽略已有任务缓存，强制重新识别与翻译（结果仍会写入缓存） */
   refreshCache?: boolean
+  /** Batch output must never replace a source subtitle or another queue item's export. */
+  batchOutput?: boolean
 }
 
 /**
@@ -86,6 +96,7 @@ export interface BatchEntry {
   /** 加入队列时就探测好，个别设置面板要靠它列出可选的音轨与字幕轨 */
   info?: MediaProbeInfo
   probing?: boolean
+  attachedSubtitles?: SidecarSubtitle[]
   probeError?: string
   /** 只存与全局设置的差异；为空表示完全跟随全局 */
   override?: BatchOverride
@@ -115,6 +126,7 @@ export interface MediaProbeInfo {
     title?: string
   }>
   subtitleStreams: SubtitleStreamView[]
+  sidecars?: SidecarSubtitle[]
   /** 字幕文件专有：条目数与识别出的编码 */
   cueCount?: number
   encoding?: string

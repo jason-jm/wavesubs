@@ -153,6 +153,13 @@ export const ko: Dict = {
 
   'nav.batch': '일괄',
   'nav.batch.caption': '여러 파일을 한 번에 변환합니다. 설정은 전체에 적용됩니다',
+  'batch.mode.auto': "자동 선택(자막 우선)",
+  'batch.mode.subtitles': "기존 자막만 사용",
+  'batch.sourceHelp': "같은 폴더에서 이름이 일치하는 자막을 자동으로 찾습니다. 동영상별로 자막 파일을 선택할 수도 있습니다.",
+  'batch.chooseSidecar': "자막 파일 선택…",
+  'batch.sidecar': "외부 자막",
+  'batch.noSubtitles': "자막 대기 중. 파일을 선택할 수 있습니다.",
+  'batch.needsAsr': "음성 인식 모델 대기 중",
   'batch.settings': '변환 설정',
   'batch.addFiles': '파일 추가…',
   'batch.settingsHint': '위 설정은 대기열의 모든 파일에 적용됩니다',

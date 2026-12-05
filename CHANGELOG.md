@@ -2,6 +2,11 @@
 
 [中文版](./CHANGELOG.zh-CN.md)
 
+## 1.0.12 — 2026-12-06
+
+- Batch conversion can translate embedded text tracks, matching sidecar subtitles and standalone subtitle files without a speech model. With a cloud translation service, no local model download is needed.
+- Select a different track or subtitle file for an individual video. Files that still need subtitles can wait while the others finish. Edited subtitles are read again and batch exports preserve source files and earlier exports.
+
 ## 1.0.11 — 2026-11-18
 
 - Users who redirected the old model folder with a Windows junction or a macOS symlink can keep using their models after upgrading. Wave Subs checks a verified model before trusting the disk. If another drive appears at the old path, new downloads and deletion are blocked. An intentionally empty directory can be confirmed in the model folder picker.

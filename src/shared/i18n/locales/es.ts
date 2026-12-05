@@ -157,6 +157,13 @@ export const es: Dict = {
 
   'nav.batch': 'Lote',
   'nav.batch.caption': 'Convierte varios archivos de una vez, con los mismos ajustes para todos',
+  'batch.mode.auto': "Automático (priorizar subtítulos)",
+  'batch.mode.subtitles': "Usar solo subtítulos existentes",
+  'batch.sourceHelp': "Se detectan los subtítulos con el mismo nombre en la carpeta del vídeo. También puedes elegir un archivo para cada vídeo.",
+  'batch.chooseSidecar': "Elegir archivo de subtítulos…",
+  'batch.sidecar': "Subtítulos externos",
+  'batch.noSubtitles': "Esperando subtítulos. Puedes elegir un archivo.",
+  'batch.needsAsr': "Esperando un modelo de reconocimiento de voz",
   'batch.settings': 'Ajustes de conversión',
   'batch.addFiles': 'Añadir archivos…',
   'batch.settingsHint': 'Estos ajustes se aplican a todos los archivos de la cola',

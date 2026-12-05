@@ -153,6 +153,13 @@ export const zhHant: Dict = {
 
   'nav.batch': '批次',
   'nav.batch.caption': '一次轉換多個檔案，設定套用到全部',
+  'batch.mode.auto': "自動選擇（優先使用字幕）",
+  'batch.mode.subtitles': "只用現有字幕",
+  'batch.sourceHelp': "會自動比對同一資料夾中的同名字幕，也可在個別檔案設定中選擇外掛字幕。",
+  'batch.chooseSidecar': "選擇外掛字幕…",
+  'batch.sidecar': "外掛字幕",
+  'batch.noSubtitles': '找不到可用字幕，可手動選擇外掛字幕',
+  'batch.needsAsr': "等待語音辨識模型",
   'batch.settings': '轉換設定',
   'batch.addFiles': '新增檔案…',
   'batch.settingsHint': '以上設定會套用到佇列裡的每個檔案',

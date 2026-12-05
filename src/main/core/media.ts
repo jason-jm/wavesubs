@@ -45,7 +45,7 @@ interface FfprobeStream {
   tags?: Record<string, string>
 }
 
-export async function probeMedia(ffprobe: string, input: string): Promise<MediaInfo> {
+export async function probeMedia(ffprobe: string, input: string, allowSilentVideo = false): Promise<MediaInfo> {
   const { stdout } = await execFileAsync(
     ffprobe,
     ['-v', 'error', '-print_format', 'json', '-show_format', '-show_streams', input],
@@ -77,7 +77,7 @@ export async function probeMedia(ffprobe: string, input: string): Promise<MediaI
       forced: Boolean(s.disposition?.forced),
       hearingImpaired: Boolean(s.disposition?.hearing_impaired)
     }))
-  if (audioStreams.length === 0 && subtitleStreams.length === 0) {
+  if (!audioStreams.length && !subtitleStreams.length && !(allowSilentVideo && streams.some(s => s.codec_type === 'video'))) {
     throw new LocalizedError('error.noAudioOrSubtitle')
   }
   const durationSec =

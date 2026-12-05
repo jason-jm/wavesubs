@@ -7,11 +7,13 @@
  *
  * 和 check-i18n / check-css 一样是启动前的自检脚本，不引入测试框架。
  */
-import { mergeBatchRequest } from '../src/renderer/src/lib/runBatchQueue'
+import { mergeBatchRequest, planBatchEntry, runBatchQueue } from '../src/renderer/src/lib/runBatchQueue'
+import { batchSource, pairBatchInputs } from '../src/renderer/src/lib/batchSources'
+import { matchSidecar } from '../src/shared/sidecars'
 import { pickDefaultSource } from '../src/renderer/src/lib/source'
 import { TARGET_LANGUAGE_CODES, targetForUiLocale } from '../src/shared/targetLanguages'
 import { languageName } from '../src/main/core/translate/types'
-import type { JobRequest, MediaProbeInfo } from '../src/shared/types'
+import type { BatchEntry, JobRequest, MediaProbeInfo } from '../src/shared/types'
 
 const GLOBAL: JobRequest = {
   language: 'auto',
@@ -148,6 +150,69 @@ console.log('\n自动选轨按语言打分（pickDefaultSource）：')
     pickDefaultSource(mk('kor', [[0, 'dan', false, false], [1, 'eng', false, false]])),
     { kind: 'embedded', subtitleIndex: 0 }
   )
+}
+
+console.log('\n批量字幕来源与混合队列：')
+{
+  const video = '/剧集/Episode 1.mkv', external = '/剧集/Episode 1.en.srt'
+  const row = (path: string, info?: MediaProbeInfo): BatchEntry => ({
+    id: path, path, name: path.split('/').at(-1)!, status: 'waiting', info
+  })
+  const sidecar = { path: external, language: 'en', forced: false }
+  const src = { kind: 'sidecar', path: external }
+  const media = { ...videoNoSubs, audioStreams: [{ audioIndex: 0, channels: 2, codec: 'aac', language: 'eng' }] }
+  const resources = { asr: false, llm: false, providers: [{ id: 'p1', hasApiKey: true }], activeProviderId: 'p1' }
+  const subtitle = { ...videoNoSubs, kind: 'subtitle' as const, format: 'vtt' }
+  eq('同名语言后缀外挂', matchSidecar(video, external), sidecar)
+  eq('Windows 大小写及分隔符', matchSidecar('Z:\\SHOW\\Part.MKV', 'z:/show/part.en.SRT')?.language, 'en')
+  eq('同名、不同目录保持独立', matchSidecar(video, '/别处/Episode 1.en.srt'), undefined)
+  eq('不匹配相邻集', matchSidecar(video, '/剧集/Episode 10.srt'), undefined)
+  eq('不把上次成品当原文', matchSidecar(video, '/剧集/Episode 1.zh.wavesubs.2.srt'), undefined)
+  eq('位图文件不自动选用', matchSidecar(video, '/剧集/Episode 1.en.sup'), undefined)
+  eq('只有文本外挂时无需 ASR', batchSource({ ...media, sidecars: [sidecar] }, 'auto'), src)
+  eq('同拖的外挂优先', batchSource(videoWithSubs, 'auto', undefined, [sidecar]), src)
+  eq('完整外挂优先于只翻标牌的强制内嵌轨', batchSource({
+    ...videoWithSubs, subtitleStreams: [videoWithSubs.subtitleStreams[0]], sidecars: [sidecar]
+  }, 'subtitles'), src)
+  eq('无字幕的文件留待处理', batchSource(media, 'subtitles'), 'batch.noSubtitles')
+  eq('只有图形字幕的文件留待处理', batchSource({ ...media, subtitleStreams: [{
+    subtitleIndex: 0, codec: 'hdmv_pgs_subtitle', textBased: false, forced: false, hearingImpaired: false
+  }] }, 'subtitles'), 'batch.noSubtitles')
+  eq('仅字幕模式不会执行之前的 ASR 覆盖', batchSource(media, 'subtitles', { kind: 'asr' }), 'batch.noSubtitles')
+  eq('切换仅字幕时可用轨道照常翻译', batchSource(videoWithSubs, 'subtitles', { kind: 'asr' }), { kind: 'embedded', subtitleIndex: 1 })
+  eq('明确开启识别也能批量读独立字幕', batchSource(subtitle, 'asr'), { kind: 'file' })
+  eq('没有声音也没有字幕时等用户补充', batchSource(videoNoSubs, 'auto'), 'batch.noSubtitles')
+  const choices = [{ path: 'a.en.srt', language: 'en' }, { path: 'a.ja.srt', language: 'ja' }]
+  eq('外挂语言匹配原音', batchSource({ ...media, sidecars: choices }, 'auto'), { kind: 'sidecar', path: 'a.en.srt' })
+  eq('多个外挂未匹配时不会猜', batchSource({ ...videoNoSubs, sidecars: choices }, 'auto'), 'batch.chooseSidecar')
+  eq('优先指定的语言变体', batchSource({ ...videoNoSubs, sidecars: [
+    { path: '简.srt', language: 'zh-Hans' }, { path: '繁.srt', language: 'zh-Hant' }
+  ] }, 'auto', undefined, [], 'zh-Hant'), { kind: 'sidecar', path: '繁.srt' })
+  for (const paths of [[video, external], [external, video]]) {
+    const paired = pairBatchInputs(paths.map(p => row(p)))
+    eq('视频和外挂不论投入顺序只跑一次', paired.map(e => [e.path, e.attachedSubtitles]), [[video, [sidecar]]])
+  }
+  eq('两个同名视频不强行合并用户拖入的字幕', pairBatchInputs([row(video), row('/剧集/Episode 1.mp4'), row(external)]).length, 3)
+  const plan = (entry: BatchEntry) => planBatchEntry(GLOBAL, entry, entry.info!, 'auto', resources)
+  eq('没有识别模型只暂停需要它的行', plan(row(video, media)).reason, 'batch.needsAsr')
+  eq('覆写到本地翻译但没有模型', plan({ ...row(external, subtitle), override: { engine: 'local' } }).reason, 'error.noLlmModel')
+  eq('覆写到未配置服务', plan({ ...row(external, subtitle), override: { providerId: 'unknown' } }).reason, 'error.noApiKey')
+  const optional = planBatchEntry({ ...GLOBAL, translate: false }, { ...row(external, subtitle), override: { translate: true } }, subtitle, 'subtitles', resources)
+  eq('全局只提取，个别行仍能生成双语', optional.request?.content, 'bilingual')
+  let entries = [row('/等待.mkv', media), row(video, { ...media, sidecars: [sidecar] }), row('内嵌.mkv', videoWithSubs)]
+  const executed: string[] = []
+  await runBatchQueue(GLOBAL, {
+    probe: async () => subtitle,
+    run: async (path, request) => {
+      executed.push(request.source!.kind)
+      eq('批量写出保护原件', request.batchOutput, true)
+      if (executed.length === 1) entries.push(row('运行中加入.vtt'))
+      return { outputPath: path, language: 'en', cueCount: 1, translated: true }
+    },
+    getEntries: () => entries, patch: f => { entries = f(entries) }, shouldStop: () => false, toMessage: String
+  }, 'auto', resources)
+  eq('混合队列在缺少识别模型时照常翻译三种字幕，含中途追加', executed, ['sidecar', 'embedded', 'file'])
+  eq('等待补充和已完成项状态正确', entries.map(e => e.status), ['waiting', 'done', 'done', 'done'])
 }
 
 console.log('\n首次启动的默认翻译目标（targetForUiLocale）：')

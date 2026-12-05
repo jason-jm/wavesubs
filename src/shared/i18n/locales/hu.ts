@@ -156,6 +156,13 @@ export const hu: Dict = {
 
   'nav.batch': 'Köteg',
   'nav.batch.caption': 'Alakíts át több fájlt egyszerre — ugyanazokkal a beállításokkal',
+  'batch.mode.auto': "Automatikus (feliratok előnyben)",
+  'batch.mode.subtitles': "Csak meglévő feliratok használata",
+  'batch.sourceHelp': "A program automatikusan felismeri a videó mappájában az azonos nevű feliratokat. Videónként külön fájlt is választhatsz.",
+  'batch.chooseSidecar': "Feliratfájl kiválasztása…",
+  'batch.sidecar': "Külső felirat",
+  'batch.noSubtitles': "Feliratra vár. Választhatsz fájlt.",
+  'batch.needsAsr': "Beszédfelismerő modellre vár",
   'batch.settings': 'Átalakítási beállítások',
   'batch.addFiles': 'Fájlok hozzáadása…',
   'batch.settingsHint': 'Ezek a beállítások a sor minden fájljára érvényesek',

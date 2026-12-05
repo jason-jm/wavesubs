@@ -156,6 +156,13 @@ export const vi: Dict = {
 
   'nav.batch': 'Hàng loạt',
   'nav.batch.caption': 'Chuyển đổi nhiều tệp cùng lúc — một bộ thiết lập dùng chung',
+  'batch.mode.auto': "Tự động (ưu tiên phụ đề)",
+  'batch.mode.subtitles': "Chỉ dùng phụ đề có sẵn",
+  'batch.sourceHelp': "Ứng dụng tự tìm phụ đề cùng tên trong thư mục video. Bạn cũng có thể chọn tệp phụ đề cho từng video.",
+  'batch.chooseSidecar': "Chọn tệp phụ đề…",
+  'batch.sidecar': "Phụ đề ngoài",
+  'batch.noSubtitles': "Đang chờ phụ đề. Bạn có thể chọn tệp.",
+  'batch.needsAsr': "Đang chờ mô hình nhận dạng giọng nói",
   'batch.settings': 'Thiết lập chuyển đổi',
   'batch.addFiles': 'Thêm tệp…',
   'batch.settingsHint': 'Các thiết lập dưới đây áp dụng cho mọi tệp trong hàng đợi',

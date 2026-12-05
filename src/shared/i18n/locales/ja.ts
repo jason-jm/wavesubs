@@ -154,6 +154,13 @@ export const ja: Dict = {
 
   'nav.batch': '一括',
   'nav.batch.caption': '複数のファイルをまとめて変換します。設定は全ファイル共通です',
+  'batch.mode.auto': "自動（字幕を優先）",
+  'batch.mode.subtitles': "既存の字幕のみ使用",
+  'batch.sourceHelp': "同じフォルダにある同名の字幕を自動で検出します。動画ごとに字幕ファイルを選ぶこともできます。",
+  'batch.chooseSidecar': "字幕ファイルを選択…",
+  'batch.sidecar': "外部字幕",
+  'batch.noSubtitles': "字幕待ち。字幕ファイルを選択できます。",
+  'batch.needsAsr': "音声認識モデル待ち",
   'batch.settings': '変換の設定',
   'batch.addFiles': 'ファイルを追加…',
   'batch.settingsHint': '上記の設定はキュー内のすべてのファイルに適用されます',

@@ -155,6 +155,13 @@ export const ar: Dict = {
 
   'nav.batch': 'دفعة',
   'nav.batch.caption': 'حوّل عدة ملفات دفعة واحدة — إعداد واحد يسري على الجميع',
+  'batch.mode.auto': "تلقائي (تفضيل الترجمة النصية)",
+  'batch.mode.subtitles': "استخدام ملفات الترجمة الموجودة فقط",
+  'batch.sourceHelp': "يُكتشف ملف الترجمة المطابق للاسم في مجلد الفيديو تلقائيًا. يمكنك أيضًا اختيار ملف لكل فيديو.",
+  'batch.chooseSidecar': "اختيار ملف ترجمة…",
+  'batch.sidecar': "ترجمة خارجية",
+  'batch.noSubtitles': "بانتظار الترجمة. يمكنك اختيار ملف.",
+  'batch.needsAsr': "بانتظار نموذج التعرف على الكلام",
   'batch.settings': 'إعدادات التحويل',
   'batch.addFiles': 'إضافة ملفات…',
   'batch.settingsHint': 'هذه الإعدادات تسري على كل ملف في الطابور',

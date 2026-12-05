@@ -2,7 +2,7 @@
  * 成品写出的兜底逻辑：目录不可写 → 落到兜底目录；可写 → 原地；
  * 其它错误（比如父目录不存在）不能被兜底吞掉——那是真错误。
  */
-import { chmodSync, mkdtempSync, rmSync, mkdirSync, existsSync } from 'node:fs'
+import { chmodSync, mkdtempSync, rmSync, mkdirSync, existsSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { writeOutput } from '../src/main/core/output'
@@ -28,6 +28,10 @@ try {
   eq('可写目录 → 原地写入', await writeOutput(join(okDir, 'a.srt'), '1', fallback), join(okDir, 'a.srt'))
   eq('只读目录 → 落到兜底目录（自动创建）', await writeOutput(join(roDir, 'b.srt'), '1', fallback), join(fallback, 'b.srt'))
   eq('兜底文件确实存在', existsSync(join(fallback, 'b.srt')), true)
+  const writes = await Promise.all(['second', 'third'].map(text => writeOutput(join(roDir, 'b.srt'), text, fallback, true)))
+  eq('两个并发批量输出各自保留成品', new Set(writes).size, 2)
+  eq('只读位置回退后也保护已有文件', readFileSync(join(fallback, 'b.srt'), 'utf8'), '1')
+  eq('返回的文件含各自正确的字幕', writes.map(p => readFileSync(p, 'utf8')), ['second', 'third'])
 
   let threw = ''
   try { await writeOutput(join(roDir, 'c.srt'), '1') } catch (e) { threw = (e as NodeJS.ErrnoException).code ?? 'x' }

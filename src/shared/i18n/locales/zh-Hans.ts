@@ -162,6 +162,13 @@ export const zhHans = {
   // ---------- 批量转换 ----------
   'nav.batch': '批量',
   'nav.batch.caption': '一次转换多个文件，设置套用到全部',
+  'batch.mode.auto': "自动选择（优先字幕）",
+  'batch.mode.subtitles': "仅用已有字幕",
+  'batch.sourceHelp': "同目录的同名字幕会自动匹配，也可以在单个文件的设置里选择外挂字幕。",
+  'batch.chooseSidecar': "选择外挂字幕…",
+  'batch.sidecar': "外挂字幕",
+  'batch.noSubtitles': '未找到可用字幕，可手动选择外挂字幕',
+  'batch.needsAsr': "等待语音识别模型",
   'batch.settings': '转换设置',
   'batch.addFiles': '添加文件…',
   'batch.settingsHint': '以上设置会套用到队列里的每个文件',

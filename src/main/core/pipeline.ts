@@ -1,7 +1,9 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { basename, dirname, extname, join, resolve as resolvePath } from 'node:path'
 import type { TranslationKey } from '../../shared/i18n/core'
+import { matchSidecar } from '../../shared/sidecars'
 import { LocalizedError } from '../../shared/i18n/core'
 import type {
   ExportContent,
@@ -61,6 +63,7 @@ export interface JobOptions {
   cacheDir?: string
   /** 忽略已有缓存强制重跑（结果仍会写入缓存） */
   refreshCache?: boolean
+  batchOutput?: boolean
   /** 目标目录写不进去（沙盒/只读卷）时的兜底输出目录；不传则直接报错 */
   fallbackOutputDir?: string
   onProgress?: (progress: JobProgress) => void
@@ -160,6 +163,7 @@ export function resolveOutputPath(opts: {
   format: ExportFormat
   content: ExportContent
   outputDir?: string
+  batchOutput?: boolean
 }): string {
   const rawStem = basename(opts.input, extname(opts.input))
   const { stem, removed } = opts.isSubtitleInput
@@ -169,6 +173,7 @@ export function resolveOutputPath(opts: {
   const langTag =
     opts.content === 'original' || !opts.targetLanguage ? srcTag : opts.targetLanguage
   const outDir = opts.outputDir ?? dirname(opts.input)
+  if (opts.batchOutput) return join(outDir, `${stem}.${langTag}.wavesubs.${opts.format}`)
   let outputPath = join(outDir, `${stem}.${langTag}.${opts.format}`)
   // 绝不覆盖拖进来的源字幕文件
   if (resolvePath(outputPath) === resolvePath(opts.input)) {
@@ -198,7 +203,12 @@ export async function runSubtitleJob(opts: JobOptions): Promise<JobResult> {
   }
 
   const store = opts.cacheDir ? new JobStore(opts.cacheDir) : null
-  const sourceKey = sourceKeyOf(
+  const subtitlePath = source.kind === 'sidecar' ? source.path : source.kind === 'file' && opts.batchOutput ? opts.input : undefined
+  // Hash the same bytes we parse. A subtitle can be replaced while the video stays unchanged.
+  const subtitleBytes = subtitlePath ? await readFile(subtitlePath) : undefined
+  const sourceKey = subtitleBytes && subtitlePath
+    ? `${source.kind}|${createHash('sha256').update(JSON.stringify([resolvePath(subtitlePath), opts.language ?? 'auto'])).update(subtitleBytes).digest('hex')}`
+    : sourceKeyOf(
     source.kind === 'asr'
       ? {
           kind: 'asr',
@@ -209,7 +219,7 @@ export async function runSubtitleJob(opts: JobOptions): Promise<JobResult> {
       : source.kind === 'embedded'
         ? { kind: 'embedded', subtitleIndex: source.subtitleIndex }
         : { kind: 'file' }
-  )
+  ) + (source.kind === 'embedded' && opts.language ? `|l=${opts.language}` : '')
 
   const workDir = await mkdtemp(join(tmpdir(), 'wavesubs-job-'))
   try {
@@ -278,7 +288,7 @@ export async function runSubtitleJob(opts: JobOptions): Promise<JobResult> {
         qcRegions = cached.regions
         report('probe', 100)
         report('extract', 100)
-        report('transcribe', 100, 'progress.sourceCached')
+        report(fromAsr ? 'transcribe' : 'extract', 100, 'progress.sourceCached')
         resolveLanguage(language)
         // 术语表/引擎/目标语言/提示词变了就连画面文字一起重来：画面文字也照术语表译，
         // 只重翻对白的话，同一个人名在两条轨道上会对不上
@@ -303,21 +313,30 @@ export async function runSubtitleJob(opts: JobOptions): Promise<JobResult> {
       if (source.kind === 'file') {
         report('probe', 0, 'progress.readSubtitle')
         report('extract', 0, 'progress.parseSubtitle')
-        const loaded = await loadSubtitleFile(ffmpegPath(), opts.input)
+        const loaded = await loadSubtitleFile(ffmpegPath(), opts.input, subtitleBytes)
         cues = loaded.cues
         rawCues = cloneCues(cues)
         durationSec = (cues[cues.length - 1]?.endMs ?? 0) / 1000
         report('extract', 100)
       } else {
         report('probe', 0, 'progress.readMedia')
-        const media = await probeMedia(ffprobePath(), opts.input)
+        const media = await probeMedia(ffprobePath(), opts.input, source.kind === 'sidecar')
         durationSec = media.durationSec
         report('probe', 100)
         // 指定了语种就立刻可用；自动检测的等 whisper 报出来（字幕轨的在下面按轨道语言给）
         if (opts.language) resolveLanguage(opts.language)
         startOcr()
 
-        if (source.kind === 'embedded') {
+        if (source.kind === 'sidecar') {
+          report('extract', 0, 'progress.parseSubtitle')
+          const loaded = await loadSubtitleFile(ffmpegPath(), source.path, subtitleBytes)
+          cues = loaded.cues
+          rawCues = cloneCues(cues)
+          const hint = matchSidecar(opts.input, source.path)?.language
+          if (language === 'unknown' && hint) language = normalizeLanguageCode(hint)
+          resolveLanguage(language === 'unknown' ? undefined : language)
+          report('extract', 100)
+        } else if (source.kind === 'embedded') {
           const stream = media.subtitleStreams.find(
             (s) => s.subtitleIndex === source.subtitleIndex
           )
@@ -410,6 +429,7 @@ export async function runSubtitleJob(opts: JobOptions): Promise<JobResult> {
           inputPath: opts.input,
           identity: '',
           sourceKey,
+          batchOutput: opts.batchOutput,
           timingRev: TIMING_REV,
           language,
           durationSec,
@@ -540,6 +560,7 @@ export async function runSubtitleJob(opts: JobOptions): Promise<JobResult> {
     })
     if (store && record) {
       record.qc = qc
+      record.batchOutput = opts.batchOutput
       await store.save(record)
     }
 
@@ -552,12 +573,14 @@ export async function runSubtitleJob(opts: JobOptions): Promise<JobResult> {
       targetLanguage: opts.translate?.targetLanguage,
       format: opts.output.format,
       content: opts.output.content,
-      outputDir: opts.outputDir
+      outputDir: opts.outputDir,
+      batchOutput: opts.batchOutput
     })
     const writtenPath = await writeOutput(
       outputPath,
       serializeCues(allCues, opts.output.format, opts.output.content),
-      opts.fallbackOutputDir
+      opts.fallbackOutputDir,
+      opts.batchOutput
     )
     report('write', 100, 'progress.done')
 

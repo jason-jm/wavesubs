@@ -156,6 +156,13 @@ export const tr: Dict = {
 
   'nav.batch': 'Toplu',
   'nav.batch.caption': 'Birçok dosyayı tek seferde dönüştürün — hepsi için tek ayar',
+  'batch.mode.auto': "Otomatik (önce altyazılar)",
+  'batch.mode.subtitles': "Yalnızca mevcut altyazıları kullan",
+  'batch.sourceHelp': "Videonun klasöründeki aynı adlı altyazılar otomatik algılanır. Her video için ayrı bir dosya da seçebilirsiniz.",
+  'batch.chooseSidecar': "Altyazı dosyası seç…",
+  'batch.sidecar': "Harici altyazılar",
+  'batch.noSubtitles': "Altyazı bekleniyor. Bir dosya seçebilirsiniz.",
+  'batch.needsAsr': "Konuşma tanıma modeli bekleniyor",
   'batch.settings': 'Dönüştürme ayarları',
   'batch.addFiles': 'Dosya ekle…',
   'batch.settingsHint': 'Bu ayarlar sıradaki her dosya için geçerlidir',

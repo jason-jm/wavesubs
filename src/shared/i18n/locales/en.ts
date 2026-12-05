@@ -154,6 +154,13 @@ export const en: Dict = {
 
   'nav.batch': 'Batch',
   'nav.batch.caption': 'Convert many files at once — one set of settings for all',
+  'batch.mode.auto': "Automatic (prefer subtitles)",
+  'batch.mode.subtitles': "Use existing subtitles only",
+  'batch.sourceHelp': "Matching subtitles in the same folder are detected automatically. You can also choose a subtitle file for each video.",
+  'batch.chooseSidecar': "Choose a subtitle file…",
+  'batch.sidecar': "External subtitles",
+  'batch.noSubtitles': "Waiting for subtitles. You can choose a file.",
+  'batch.needsAsr': "Waiting for a speech recognition model",
   'batch.settings': 'Conversion settings',
   'batch.addFiles': 'Add files…',
   'batch.settingsHint': 'These settings apply to every file in the queue',

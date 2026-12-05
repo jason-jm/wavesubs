@@ -9,7 +9,7 @@ import { basename, join, relative, resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 
 const [stage, exe, scratchArg] = process.argv.slice(2)
-assert.ok(['legacy','upgrade','custom','restart','offline','reconnected','linked','replaced'].includes(stage))
+assert.ok(['legacy','upgrade','custom','restart','offline','reconnected','linked','replaced','batch'].includes(stage))
 const scratch = await realpath(scratchArg)
 const profile = process.env.WAVESUBS_QA_PROFILE ?? join(scratch, '用户 资料')
 const original = join(profile, 'models')
@@ -21,7 +21,9 @@ const llm = process.env.WAVESUBS_QA_LLM
 const llmName = llm && '中文 翻译.gguf'
 const marker = join(profile, '.wavesubs-upgrade-test')
 const settingsFile = join(profile, 'settings.json')
-if (stage === 'legacy') {
+if (stage === 'batch') {
+  await mkdir(profile)
+} else if (stage === 'legacy') {
   await mkdir(profile, { recursive: false })
   await writeFile(marker, 'upgrade QA', {flag:'wx'})
   await mkdir(original)
@@ -63,7 +65,7 @@ const evaluate = async expression => {
 const call = (method,...args) => evaluate('window.waveSubs[' + JSON.stringify(method) + '](...' + JSON.stringify(args) + ')')
 const shots = join(scratch,'screenshots')
 const limit = setTimeout(() => { child.kill(); console.error(stage,'timed out'); process.exit(2) }, 480000)
-try {
+async function checkPackage() {
   let page
   for (let i=0;i<240 && !page;i++) {
     assert.equal(child.exitCode,null,'the application exited before its window opened')
@@ -90,6 +92,10 @@ try {
   const info = await call('appInfo')
   const expected = process.env.WAVESUBS_QA_EXPECTED_VERSION || (stage === 'legacy' ? '1.0.9' : JSON.parse(await readFile(new URL('../package.json',import.meta.url),'utf8')).version)
   assert.equal(info.version,expected)
+  if (stage === 'batch') {
+    const { checkBatchSubtitles } = await import('./check-batch-packaged.mjs')
+    return checkBatchSubtitles({ cdp, call, evaluate, exe, scratch, shots, original, llm })
+  }
   const overview = await call('modelsOverview')
   assert.equal(relative(overview.dir,['legacy','upgrade','linked','replaced'].includes(stage) ? original : root),'')
   if (stage === 'legacy') {
@@ -140,6 +146,9 @@ try {
   const image = await cdp('Page.captureScreenshot',{format:'png'})
   await writeFile(join(shots,stage+'.png'),Buffer.from(image.data,'base64'))
   console.log('PASS',stage,info.platform,info.version,overview.dir)
+}
+try {
+  await checkPackage()
 } finally {
   clearTimeout(limit)
   ws?.close()

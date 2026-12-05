@@ -156,6 +156,13 @@ export const cs: Dict = {
 
   'nav.batch': 'Dávka',
   'nav.batch.caption': 'Převeďte více souborů najednou — jedno nastavení pro všechny',
+  'batch.mode.auto': "Automaticky (upřednostnit titulky)",
+  'batch.mode.subtitles': "Použít pouze existující titulky",
+  'batch.sourceHelp': "Stejnojmenné titulky ve složce s videem se vyhledají automaticky. Pro každé video můžete soubor vybrat také ručně.",
+  'batch.chooseSidecar': "Vybrat soubor s titulky…",
+  'batch.sidecar': "Externí titulky",
+  'batch.noSubtitles': "Čeká se na titulky. Můžete vybrat soubor.",
+  'batch.needsAsr': "Čeká se na model rozpoznávání řeči",
   'batch.settings': 'Nastavení převodu',
   'batch.addFiles': 'Přidat soubory…',
   'batch.settingsHint': 'Toto nastavení platí pro každý soubor ve frontě',

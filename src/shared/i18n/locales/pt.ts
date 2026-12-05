@@ -156,6 +156,13 @@ export const pt: Dict = {
 
   'nav.batch': 'Lote',
   'nav.batch.caption': 'Converta vários arquivos de uma vez, com os mesmos ajustes para todos',
+  'batch.mode.auto': "Automático (priorizar legendas)",
+  'batch.mode.subtitles': "Usar apenas legendas existentes",
+  'batch.sourceHelp': "As legendas com o mesmo nome na pasta do vídeo são detectadas automaticamente. Você também pode escolher um arquivo para cada vídeo.",
+  'batch.chooseSidecar': "Escolher arquivo de legendas…",
+  'batch.sidecar': "Legendas externas",
+  'batch.noSubtitles': "Aguardando legendas. Você pode escolher um arquivo.",
+  'batch.needsAsr': "Aguardando um modelo de reconhecimento de fala",
   'batch.settings': 'Ajustes de conversão',
   'batch.addFiles': 'Adicionar arquivos…',
   'batch.settingsHint': 'Estes ajustes valem para todos os arquivos da fila',

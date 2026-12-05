@@ -156,6 +156,13 @@ export const nb: Dict = {
 
   'nav.batch': 'Batch',
   'nav.batch.caption': 'Konverter flere filer på én gang — samme innstillinger for alle',
+  'batch.mode.auto': "Automatisk (foretrekk undertekster)",
+  'batch.mode.subtitles': "Bruk bare eksisterende undertekster",
+  'batch.sourceHelp': "Undertekster med samme navn i videomappen oppdages automatisk. Du kan også velge en fil for hver video.",
+  'batch.chooseSidecar': "Velg undertekstfil…",
+  'batch.sidecar': "Eksterne undertekster",
+  'batch.noSubtitles': "Venter på undertekster. Du kan velge en fil.",
+  'batch.needsAsr': "Venter på en talegjenkjenningsmodell",
   'batch.settings': 'Konverteringsinnstillinger',
   'batch.addFiles': 'Legg til filer…',
   'batch.settingsHint': 'Disse innstillingene gjelder hver fil i køen',

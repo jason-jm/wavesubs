@@ -4,8 +4,9 @@ import { translatorFor } from '../shared/i18n'
 import { APP_STORE_REVIEW_URL, DISCUSSIONS_URL, SITE_URL, feedbackUrl, isAllowedExternalUrl } from '../shared/feedback'
 import type { IpcMainInvokeEvent } from 'electron'
 import { rmSync } from 'node:fs'
-import { stat } from 'node:fs/promises'
-import { extname, join } from 'node:path'
+import { readdir, stat } from 'node:fs/promises'
+import { matchSidecar, videoExtensions as VIDEO_EXTENSIONS } from '../shared/sidecars'
+import { dirname, extname, join } from 'node:path'
 import type {
   AppInfo,
   CloudProviderInput,
@@ -99,7 +100,6 @@ const PREVIEW_CACHE = join(tmpdir(), 'wavesubs-preview')
 /** 成品写不回视频旁边时的去处：~/Movies/Wave Subs（沙盒版靠 assets.movies 权限写这里） */
 const fallbackOutputDir = (): string => join(app.getPath('videos'), 'Wave Subs')
 
-const VIDEO_EXTENSIONS = ['mkv', 'mp4', 'mov', 'avi', 'ts', 'm2ts', 'webm', 'flv', 'wmv', 'm4v']
 
 // WAVESUBS_DEBUG_PORT：开 Chrome DevTools 协议端口，自检脚本用它给界面截图；平时不设
 if (process.env.WAVESUBS_DEBUG_PORT) app.commandLine.appendSwitch('remote-debugging-port', process.env.WAVESUBS_DEBUG_PORT)
@@ -309,7 +309,14 @@ function registerIpc(): void {
     return canceled ? [] : filePaths
   })
 
-  handle('media:probe', async (_event, path: string): Promise<MediaProbeInfo> => {
+  handle('dialog:pickSubtitle', async () => {
+    const pick = await dialog.showOpenDialog({ properties: ['openFile'], filters: [
+      { name: settings.t('dialog.subtitle'), extensions: [...SUBTITLE_EXTENSIONS] }
+    ] })
+    return pick.canceled ? undefined : pick.filePaths[0]
+  })
+
+  handle('media:probe', async (_event, path: string, findSidecars = false): Promise<MediaProbeInfo> => {
     if (isSubtitleFile(path)) {
       const loaded = await loadSubtitleFile(ffmpegPath(), path)
       return {
@@ -322,13 +329,17 @@ function registerIpc(): void {
         encoding: loaded.encoding
       }
     }
-    const info = await probeMedia(ffprobePath(), path)
+    const info = await probeMedia(ffprobePath(), path, findSidecars)
+    const siblings = findSidecars ? await readdir(dirname(path), { withFileTypes: true }).catch(() => []) : []
     return {
       kind: 'video',
       format: info.format,
       durationSec: info.durationSec,
       audioStreams: info.audioStreams,
-      subtitleStreams: info.subtitleStreams
+      subtitleStreams: info.subtitleStreams,
+      sidecars: siblings.filter(entry => entry.isFile() || entry.isSymbolicLink())
+        .flatMap(entry => matchSidecar(path, join(dirname(path), entry.name)) ?? [])
+        .sort((a, b) => a.path.localeCompare(b.path))
     }
   })
 
@@ -546,6 +557,7 @@ function registerIpc(): void {
         cacheDir: join(app.getPath('userData'), 'jobcache'),
         fallbackOutputDir: fallbackOutputDir(),
         refreshCache: request.refreshCache,
+        batchOutput: request.batchOutput,
         glossary: settings.glossary,
         signs: (request.signs ?? settings.signsEnabled) && translate && signsSupported() ? { ocrHelper: ocrHelperPath() } : undefined,
         onProgress: (p) => {
@@ -676,7 +688,8 @@ function registerIpc(): void {
       if (!rec) throw new Error(settings.t('editor.error.noRecord'))
       const outputPath = resolveOutputPath({
         input: inputPath,
-        isSubtitleInput: rec.sourceKey === 'file',
+        isSubtitleInput: isSubtitleFile(inputPath),
+        batchOutput: rec.batchOutput,
         language: rec.language,
         targetLanguage: output.content === 'original' ? undefined : rec.translation?.targetLanguage,
         format: output.format,
@@ -685,7 +698,8 @@ function registerIpc(): void {
       return writeOutput(
         outputPath,
         serializeCues(rec.cues, output.format, output.content),
-        fallbackOutputDir()
+        fallbackOutputDir(),
+        rec.batchOutput
       )
     }
   )

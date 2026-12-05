@@ -11,11 +11,11 @@ import { sameLanguage } from './languages'
  * 第一条是丹麦语），闭眼取第一条会拿别的语言当「原文」去翻译。优先挑与音轨语言一致的
  * 轨（那才是真正的原文字幕），其次非听障版（少一堆音效标注）。
  */
-export function pickDefaultSource(info: MediaProbeInfo): SubtitleSource {
+export function pickDefaultSource(info: MediaProbeInfo, preferredLanguage?: string): Exclude<SubtitleSource, { kind: 'sidecar' }> {
   if (info.kind === 'subtitle') return { kind: 'file' }
   const textTracks = info.subtitleStreams.filter((s) => s.textBased)
   if (textTracks.length === 0) return { kind: 'asr' }
-  const audioLang = info.audioStreams[0]?.language
+  const language = preferredLanguage ?? info.audioStreams[0]?.language
   const candidates = textTracks.filter((s) => !s.forced)
   if (candidates.length === 0) {
     return { kind: 'embedded', subtitleIndex: textTracks[0].subtitleIndex }
@@ -24,7 +24,7 @@ export function pickDefaultSource(info: MediaProbeInfo): SubtitleSource {
   let bestScore = -1
   for (const track of candidates) {
     const score =
-      (sameLanguage(track.language, audioLang) ? 2 : 0) + (track.hearingImpaired ? 0 : 1)
+      (sameLanguage(track.language, language) ? 2 : 0) + (track.hearingImpaired ? 0 : 1)
     if (score > bestScore) {
       best = track
       bestScore = score

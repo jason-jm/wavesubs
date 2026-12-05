@@ -33,7 +33,8 @@ function subscribe<T>(channel: string, callback: (payload: T) => void): () => vo
 const api = {
   pickVideo: (): Promise<string | null> => ipcRenderer.invoke('dialog:pickVideo'),
   pickVideos: (): Promise<string[]> => ipcRenderer.invoke('dialog:pickVideosMulti'),
-  probeMedia: (path: string): Promise<MediaProbeInfo> => ipcRenderer.invoke('media:probe', path),
+  probeMedia: (path: string, findSidecars = false): Promise<MediaProbeInfo> => ipcRenderer.invoke('media:probe', path, findSidecars),
+  pickSubtitle: (): Promise<string | undefined> => ipcRenderer.invoke('dialog:pickSubtitle'),
   runJob: (input: string, request: JobRequest): Promise<JobSummary> =>
     ipcRenderer.invoke('job:run', input, request),
   cancelJob: (): Promise<void> => ipcRenderer.invoke('job:cancel'),

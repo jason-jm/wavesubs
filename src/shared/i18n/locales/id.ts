@@ -156,6 +156,13 @@ export const id: Dict = {
 
   'nav.batch': 'Massal',
   'nav.batch.caption': 'Konversi banyak berkas sekaligus — satu setelan untuk semuanya',
+  'batch.mode.auto': "Otomatis (utamakan subtitel)",
+  'batch.mode.subtitles': "Hanya gunakan subtitel yang ada",
+  'batch.sourceHelp': "Subtitel bernama sama di folder video akan terdeteksi otomatis. Anda juga bisa memilih berkas subtitel untuk setiap video.",
+  'batch.chooseSidecar': "Pilih berkas subtitel…",
+  'batch.sidecar': "Subtitel eksternal",
+  'batch.noSubtitles': "Menunggu subtitel. Anda bisa memilih berkas.",
+  'batch.needsAsr': "Menunggu model pengenalan suara",
   'batch.settings': 'Setelan konversi',
   'batch.addFiles': 'Tambah berkas…',
   'batch.settingsHint': 'Setelan ini berlaku untuk setiap berkas dalam antrean',

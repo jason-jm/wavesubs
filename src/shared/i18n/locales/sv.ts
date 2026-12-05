@@ -156,6 +156,13 @@ export const sv: Dict = {
 
   'nav.batch': 'Batch',
   'nav.batch.caption': 'Konvertera flera filer på en gång — samma inställningar för alla',
+  'batch.mode.auto': "Automatiskt (föredra undertexter)",
+  'batch.mode.subtitles': "Använd endast befintliga undertexter",
+  'batch.sourceHelp': "Undertexter med samma namn i videons mapp hittas automatiskt. Du kan också välja en fil för varje video.",
+  'batch.chooseSidecar': "Välj undertextfil…",
+  'batch.sidecar': "Externa undertexter",
+  'batch.noSubtitles': "Väntar på undertexter. Du kan välja en fil.",
+  'batch.needsAsr': "Väntar på en taligenkänningsmodell",
   'batch.settings': 'Konverteringsinställningar',
   'batch.addFiles': 'Lägg till filer…',
   'batch.settingsHint': 'De här inställningarna gäller varje fil i kön',

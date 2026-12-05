@@ -156,6 +156,13 @@ export const fi: Dict = {
 
   'nav.batch': 'Erä',
   'nav.batch.caption': 'Muunna monta tiedostoa kerralla — samat asetukset kaikille',
+  'batch.mode.auto': "Automaattinen (suosi tekstityksiä)",
+  'batch.mode.subtitles': "Käytä vain olemassa olevia tekstityksiä",
+  'batch.sourceHelp': "Samannimiset tekstitykset tunnistetaan automaattisesti videon kansiosta. Voit myös valita tiedoston erikseen kullekin videolle.",
+  'batch.chooseSidecar': "Valitse tekstitystiedosto…",
+  'batch.sidecar': "Ulkoinen tekstitys",
+  'batch.noSubtitles': "Odotetaan tekstitystä. Voit valita tiedoston.",
+  'batch.needsAsr': "Odotetaan puheentunnistusmallia",
   'batch.settings': 'Muunnoksen asetukset',
   'batch.addFiles': 'Lisää tiedostoja…',
   'batch.settingsHint': 'Nämä asetukset koskevat jokaista jonossa olevaa tiedostoa',

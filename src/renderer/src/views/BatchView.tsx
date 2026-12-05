@@ -2,6 +2,7 @@ import { modelOptionLabel } from '../lib/models'
 import { useCallback, useEffect, useState } from 'react'
 import type {
   BatchEntry,
+  BatchSourceMode,
   BatchOverride,
   ExportContent,
   ExportFormat,
@@ -10,15 +11,16 @@ import type {
   ModelKind,
   ModelsOverview,
   SettingsUpdate,
-  SettingsView,
-  SubtitleSource
+  SettingsView
 } from '../../../shared/types'
 import { useI18n } from '../i18n'
 import type { Translate } from '../../../shared/i18n'
 import { SOURCE_LANGUAGES, TARGET_LANGUAGES, targetLanguageLabel } from '../lib/languages'
 import { cacheNote } from '../lib/jobSummary'
 import { QC_TAG, qcFindingText } from '../lib/qc'
-import { pickDefaultSource } from '../lib/source'
+import { batchSource, type BatchSource } from '../lib/batchSources'
+import { planBatchEntry, type BatchResources } from '../lib/runBatchQueue'
+import { fileNameOf } from '../lib/paths'
 import { audioTrackLabel, subtitleTrackLabel } from '../lib/trackLabels'
 import { Icon } from '../components/Icon'
 import { ModelDownloadNotice } from '../components/ModelDownloadNotice'
@@ -38,7 +40,9 @@ interface Props {
   /** 传 undefined 表示这一项恢复成完全跟随全局 */
   onOverride: (id: string, override: BatchOverride | undefined) => void
   onEdit: (path: string) => void
-  onStart: (request: JobRequest) => void
+  sourceMode: BatchSourceMode
+  onSourceMode: (mode: BatchSourceMode) => void
+  onStart: (request: JobRequest, mode: BatchSourceMode, resources: BatchResources) => void
   onStop: () => void
   /** 立刻取消正在跑的那个文件（退回等待），队列继续处理后面的 */
   onCancelCurrent: () => void
@@ -78,22 +82,18 @@ function Select(props: {
 /** 「跟随全局」在下拉框里的取值。用空串而不是特殊字符串，省得和真实取值撞上 */
 const FOLLOW = ''
 
-/**
- * 这一项实际会用的字幕来源：单独指定过就用指定的，否则按探测结果自动挑。
- * 还没探测出来时返回 null——此时无从判断，界面上只说「读取中」。
- */
-function effectiveSource(entry: BatchEntry): SubtitleSource | null {
-  if (entry.override?.source) return entry.override.source
-  return entry.info ? pickDefaultSource(entry.info) : null
+function effectiveSource(entry: BatchEntry, mode: BatchSourceMode, language: string): BatchSource | undefined {
+  return entry.info && batchSource(entry.info, mode, entry.override?.source, entry.attachedSubtitles, entry.override?.language ?? language)
 }
 
-/** 折叠状态下那行小字：不展开也能一眼看出这个文件会走识别还是走现成字幕轨 */
-function sourceSummary(entry: BatchEntry, t: Translate): string | null {
+function sourceSummary(entry: BatchEntry, mode: BatchSourceMode, language: string, t: Translate): string | null {
   if (entry.probing) return t('batch.probing')
   if (!entry.info) return entry.probeError ? t('batch.probeFailed') : null
-  if (entry.info.kind === 'subtitle') return null
-  const src = effectiveSource(entry)
+  const src = effectiveSource(entry, mode, language)
   if (!src) return null
+  if (typeof src === 'string') return t(src)
+  if (src.kind === 'file') return t('file.subtitleFormat', { format: entry.info.format.toUpperCase() })
+  if (src.kind === 'sidecar') return t('batch.sidecar') + ' · ' + fileNameOf(src.path)
   if (src.kind === 'asr') return t('home.source.asr')
   if (src.kind === 'embedded') {
     const track = entry.info.subtitleStreams.find((x) => x.subtitleIndex === src.subtitleIndex)
@@ -111,6 +111,8 @@ function sourceSummary(entry: BatchEntry, t: Translate): string | null {
  */
 function EntryConfig(props: {
   entry: BatchEntry
+  mode: BatchSourceMode
+  language: string
   providers: SettingsView['translation']['providers']
   onChange: (o: BatchOverride | undefined) => void
   t: Translate
@@ -126,12 +128,16 @@ function EntryConfig(props: {
     onChange(Object.keys(next).length > 0 ? next : undefined)
   }
 
-  const src = effectiveSource(entry)
-  const usingAsr = src?.kind === 'asr'
-  const sourceValue = !o.source
+  const src = effectiveSource(entry, props.mode, props.language)
+  const usingAsr = typeof src !== 'string' && src?.kind === 'asr'
+  const sidecars = new Set([...(info?.sidecars ?? []), ...(entry.attachedSubtitles ?? [])].map(file => file.path))
+  if (o.source?.kind === 'sidecar') sidecars.add(o.source.path)
+  const [pickError, setPickError] = useState('')
+  const sourceValue = !o.source || (props.mode === 'subtitles' && o.source.kind === 'asr')
     ? FOLLOW
     : o.source.kind === 'embedded'
       ? `sub:${o.source.subtitleIndex}`
+      : o.source.kind === 'sidecar' ? 'external:' + o.source.path
       : o.source.kind === 'asr'
         ? 'asr'
         : FOLLOW
@@ -154,23 +160,35 @@ function EntryConfig(props: {
             <Select
               value={sourceValue}
               wide
-              onChange={(v) => {
+              onChange={async v => {
+                setPickError('')
                 if (v === FOLLOW) set({}, ['source', 'audioIndex'])
                 else if (v === 'asr') set({ source: { kind: 'asr' } })
-                else set({ source: { kind: 'embedded', subtitleIndex: Number(v.slice(4)) } }, ['audioIndex'])
+                else if (v === 'browse') {
+                  try {
+                    const path = await window.waveSubs.pickSubtitle()
+                    if (path) set({ source: { kind: 'sidecar', path } }, ['audioIndex'])
+                  } catch (err) { setPickError(err instanceof Error ? err.message : String(err)) }
+                } else if (v.startsWith('external:')) {
+                  set({ source: { kind: 'sidecar', path: v.slice(9) } }, ['audioIndex'])
+                } else set({ source: { kind: 'embedded', subtitleIndex: Number(v.slice(4)) } }, ['audioIndex'])
               }}
             >
-              <option value={FOLLOW}>{t('batch.source.auto')}</option>
-              <option value="asr">{t('home.source.asr')}</option>
+              {followOption}
+              <option value="asr" disabled={props.mode === 'subtitles'}>{t('home.source.asr')}</option>
               {info.subtitleStreams.map((x) => (
                 <option key={x.subtitleIndex} value={`sub:${x.subtitleIndex}`} disabled={!x.textBased}>
                   {subtitleTrackLabel(x, t)}
                 </option>
               ))}
+              {Array.from(sidecars).map(path => <option key={path} value={'external:' + path}>{t('batch.sidecar')} · {path}</option>)}
+              <option value="browse">{t('batch.chooseSidecar')}</option>
             </Select>
           </div>
         </div>
       )}
+
+      {pickError && <p className="model-detail queue-error" role="alert">{pickError}</p>}
 
       {usingAsr && info && info.audioStreams.length > 1 && (
         <div className="row">
@@ -314,7 +332,7 @@ function EntryConfig(props: {
 }
 
 export function BatchView(props: Props): React.JSX.Element {
-  const { settings, overview, entries, running, stopping, onAdd, onRemove, onClear } = props
+  const { settings, overview, entries, running, stopping, onAdd, onRemove, onClear, sourceMode, onSourceMode } = props
   const { onOverride, onEdit, onStart, onStop, onCancelCurrent, signsSupported, platform, updateSettings, goModels, onSelectModel, onSelectLlm, downloads, modelError, onDownload, onCancelDownload } = props
   const { t, locale } = useI18n()
 
@@ -355,13 +373,28 @@ export function BatchView(props: Props): React.JSX.Element {
   const installedLlm = overview?.llmModels.filter((m) => m.installed) ?? []
 
   const needApiKey =
-    translating && !useLocal && activeProvider !== undefined && !activeProvider.hasApiKey
+    translating && !useLocal && !activeProvider?.hasApiKey
   const needLlmModel = translating && useLocal && overview !== null && (installedLlm.length === 0 || Boolean(unavailableLlm))
-  // 队列里有要走语音识别的（没字幕轨、或指定了识别），却一个识别模型都没有——
-  // 之前这里不拦，点开始后每个文件挨个报错
-  const installedAsr = overview?.models.filter((m) => m.installed) ?? []
-  const needAsrModel = overview !== null && (installedAsr.length === 0 || Boolean(unavailableAsr)) &&
-    (entries.length === 0 || entries.some((e) => effectiveSource(e)?.kind === 'asr'))
+  const installedAsr = overview?.models.filter(m => m.installed) ?? []
+  const resources: BatchResources = {
+    asr: installedAsr.length > 0 && !unavailableAsr,
+    llm: installedLlm.length > 0 && !unavailableLlm,
+    providers, activeProviderId: settings?.translation.activeProviderId ?? undefined
+  }
+  const request: JobRequest = {
+    language: sourceLang, translate: translating, targetLanguage: targetLang,
+    engine: translating ? (useLocal ? 'local' : 'api') : settings?.translation.engine,
+    providerId, format, content, signs: translating && signs
+  }
+  const waitingEntries = entries.filter(e => e.status === 'waiting')
+  const plans = new Map(waitingEntries.flatMap(e => e.info
+    ? [[e.id, planBatchEntry(request, e, e.info, sourceMode, resources)] as const] : []))
+  const usesAsr = sourceMode === 'asr' || waitingEntries.some(e => {
+    const src = effectiveSource(e, sourceMode, sourceLang)
+    return typeof src !== 'string' && src?.kind === 'asr'
+  })
+  const needAsrModel = usesAsr && overview !== null && !resources.asr
+  const canStart = waitingEntries.some(e => plans.get(e.id)?.request || (!e.probing && !e.info))
 
   const add = useCallback(
     (paths: string[]) => {
@@ -384,7 +417,7 @@ export function BatchView(props: Props): React.JSX.Element {
     [add]
   )
 
-  const start = useCallback(() => {
+  function start(): void {
     void updateSettings({
       translateEnabled: translating,
       signsEnabled: signs,
@@ -399,25 +432,11 @@ export function BatchView(props: Props): React.JSX.Element {
         : {}),
       export: { format, ...(translating ? { content } : {}) }
     })
-    onStart({
-      language: sourceLang,
-      translate: translating,
-      targetLanguage: translating ? targetLang : undefined,
-      engine: translating ? (useLocal ? 'local' : 'api') : undefined,
-      providerId: translating && !useLocal ? providerId : undefined,
-      format,
-      content: translating ? content : 'original',
-      signs: translating && signs
-    })
-  }, [
-    translating, targetLang, useLocal, providerId, format, content, sourceLang, signs,
-    updateSettings, onStart
-  ])
+    onStart(request, sourceMode, resources)
+  }
 
-  const waiting = entries.filter((e) => e.status === 'waiting').length
   const done = entries.filter((e) => e.status === 'done').length
   const failed = entries.filter((e) => e.status === 'failed').length
-  const blocked = needApiKey || needLlmModel || needAsrModel
 
   return (
     <div
@@ -433,15 +452,24 @@ export function BatchView(props: Props): React.JSX.Element {
       }}
       onDrop={onDrop}
     >
-      {/* 识别：模型 → 语言。来源不在这里选——批量按每个文件自动判断，个别文件在队列里改 */}
       <div className="section">
-        <div className="section-title">{t('home.section.recognize')}</div>
+        <div className="section-title">{t('batch.settings')}</div>
         <div className="card">
+          <div className="row">
+            <div className="row-label"><strong>{t('home.source')}</strong><span>{t('batch.sourceHelp')}</span></div>
+            <div className="row-control">
+              <Select wide value={sourceMode} disabled={running} onChange={v => onSourceMode(v as BatchSourceMode)}>
+                <option value="auto">{t('batch.mode.auto')}</option>
+                <option value="subtitles">{t('batch.mode.subtitles')}</option>
+                <option value="asr">{t('home.source.asr')}</option>
+              </Select>
+            </div>
+          </div>
           {needAsrModel ? (
             <div className="card-notice">
               <ModelDownloadNotice
                 unavailable={unavailableAsr}
-                  needsVerification={selectedAsr?.local?.status === 'verify'}
+                needsVerification={selectedAsr?.local?.status === 'verify'}
                 folderOffline={overview?.folderOnline === false}
                 kind="asr"
                 models={overview?.models ?? []}
@@ -452,8 +480,7 @@ export function BatchView(props: Props): React.JSX.Element {
                 goModels={() => goModels('asr')}
               />
             </div>
-          ) : (
-            <>
+          ) : usesAsr && (
               <div className="row">
                 <div className="row-label">
                   <strong>{t('home.asrModel')}</strong>
@@ -468,10 +495,11 @@ export function BatchView(props: Props): React.JSX.Element {
                   </Select>
                 </div>
               </div>
+          )}
               <div className="row">
                 <div className="row-label">
                   <strong>{t('home.language')}</strong>
-                  <span>{t('home.sourceLang.hint')}</span>
+                  <span>{t(usesAsr ? 'home.sourceLang.hint' : 'home.language.hintSub')}</span>
                 </div>
                 <div className="row-control">
                   <Select value={sourceLang} onChange={setSourceLang} disabled={running}>
@@ -483,8 +511,6 @@ export function BatchView(props: Props): React.JSX.Element {
                   </Select>
                 </div>
               </div>
-            </>
-          )}
         </div>
       </div>
 
@@ -627,8 +653,6 @@ export function BatchView(props: Props): React.JSX.Element {
         <p className="section-note">
           {t('batch.settingsHint')}
           <br />
-          {t('batch.sourceAuto')}
-          <br />
           {t('batch.perFile.hint')}
         </p>
       </div>
@@ -664,7 +688,8 @@ export function BatchView(props: Props): React.JSX.Element {
           ) : (
             entries.map((e) => {
               const open = openId === e.id
-              const summary = sourceSummary(e, t)
+              const reason = plans.get(e.id)?.reason
+              const summary = reason ? t(reason) : sourceSummary(e, sourceMode, sourceLang, t)
               return (
                 <div
                   key={e.id}
@@ -786,6 +811,8 @@ export function BatchView(props: Props): React.JSX.Element {
                   {open && e.status === 'waiting' && (
                     <EntryConfig
                       entry={e}
+                      mode={sourceMode}
+                      language={sourceLang}
                       providers={providers}
                       t={t}
                       onChange={(next) => onOverride(e.id, next)}
@@ -817,7 +844,7 @@ export function BatchView(props: Props): React.JSX.Element {
         ) : (
           <button
             className="btn btn-primary btn-lg"
-            disabled={waiting === 0 || blocked}
+            disabled={!canStart}
             onClick={start}
           >
             {t('batch.start')}

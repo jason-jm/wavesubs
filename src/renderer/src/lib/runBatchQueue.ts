@@ -1,11 +1,37 @@
 import type {
   BatchEntry,
+  BatchSourceMode,
   BatchOverride,
   JobRequest,
   JobSummary,
   MediaProbeInfo
 } from '../../../shared/types'
 import { pickDefaultSource } from './source'
+import { batchSource } from './batchSources'
+
+export interface BatchResources {
+  asr: boolean
+  llm: boolean
+  providers: ReadonlyArray<{ id: string; hasApiKey: boolean }>
+  activeProviderId?: string
+}
+
+export function planBatchEntry(global: JobRequest, entry: BatchEntry, info: MediaProbeInfo, mode: BatchSourceMode, resources?: BatchResources) {
+  const request = mergeBatchRequest(global, entry.override, info)
+  const source = batchSource(info, mode, entry.override?.source ?? global.source, entry.attachedSubtitles, request.language)
+  if (typeof source === 'string') return { reason: source }
+  request.source = source
+  if (source.kind !== 'asr') delete request.audioIndex
+  if (resources) {
+    if (source.kind === 'asr' && !resources.asr) return { reason: 'batch.needsAsr' as const }
+    if (request.translate && request.engine !== 'api' && !resources.llm) return { reason: 'error.noLlmModel' as const }
+    if (request.translate && request.engine === 'api' &&
+        !resources.providers.some(p => p.id === (request.providerId ?? resources.activeProviderId) && p.hasApiKey)) {
+      return { reason: 'error.noApiKey' as const }
+    }
+  }
+  return { request }
+}
 
 export interface BatchRunnerDeps {
   probe: (path: string) => Promise<MediaProbeInfo>
@@ -56,7 +82,9 @@ export function mergeBatchRequest(
  */
 export async function runBatchQueue(
   request: JobRequest,
-  deps: BatchRunnerDeps
+  deps: BatchRunnerDeps,
+  mode: BatchSourceMode = 'auto',
+  resources?: BatchResources
 ): Promise<void> {
   const processed = new Set<string>()
 
@@ -65,19 +93,20 @@ export async function runBatchQueue(
     if (!next) break
     processed.add(next.id)
 
-    deps.patch((prev) =>
-      prev.map((e) =>
-        e.id === next.id
-          ? { ...e, status: 'running', progress: { stage: 'probe', percent: 0 } }
-          : e
-      )
-    )
-
     try {
       // 加入队列时通常已经探测过（要拿轨道列表给用户选），这里直接复用；
       // 探测失败或还没轮到的才现探一次
       const info = next.info ?? (await deps.probe(next.path))
-      const result = await deps.run(next.path, mergeBatchRequest(request, next.override, info))
+      const current = deps.getEntries().find(e => e.id === next.id && e.status === 'waiting')
+      if (!current || deps.shouldStop()) continue
+      const plan = planBatchEntry(request, current, info, mode, resources)
+      if (!plan.request) {
+        if (!current.info) deps.patch(prev => prev.map(e => e.id === next.id ? { ...e, info, probing: false } : e))
+        continue
+      }
+      deps.patch(prev => prev.map(e => e.id === next.id ? { ...e, info, probing: false, status: 'running',
+        progress: { stage: 'probe', percent: 0 } } : e))
+      const result = await deps.run(next.path, { ...plan.request, batchOutput: true })
       deps.patch((prev) =>
         prev.map((e) =>
           e.id === next.id ? { ...e, status: 'done', result, progress: undefined } : e
