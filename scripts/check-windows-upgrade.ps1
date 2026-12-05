@@ -46,7 +46,7 @@ Test-Stage 'upgrade' $app
 Test-Stage 'custom' $app
 Install-TestPackage $current
 $env:WAVESUBS_QA_EXPECTED_VERSION = '1.0.11'
-Test-Stage 'reconnected' $app
+Test-Stage 'restart' $app
 Remove-Item Env:WAVESUBS_QA_EXPECTED_VERSION
 
 $version = (Get-Content package.json | ConvertFrom-Json).version
